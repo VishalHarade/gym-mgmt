@@ -4,10 +4,35 @@
 // Get a free hosted Postgres database in seconds: `npx create-db`
 
 generator client {
-  provider = "prisma-client"
+  provider = "prisma-client-js"
   output   = "../src/generated/prisma"
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
+}
+
+model Member {
+  id        String       @id @default(uuid())
+  name      String
+  phone     String       @unique
+  gender    String       // "MALE", "FEMALE", "OTHER"
+  email     String?
+  joinDate  DateTime     @default(now())
+  status    String       @default("ACTIVE") // "ACTIVE", "INACTIVE"
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  attendances Attendance[]
+}
+
+model Attendance {
+  id           String    @id @default(uuid())
+  memberId     String
+  member       Member    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  checkInTime  DateTime  @default(now())
+  checkOutTime DateTime?
+  date         String    // Format: YYYY-MM-DD
+  status       String    // "IN", "OUT"
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 }

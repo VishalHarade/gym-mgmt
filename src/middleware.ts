@@ -11,6 +11,7 @@ export async function middleware(request: NextRequest) {
 
   // Paths that are fully public
   const publicPaths = [
+    "/", // marketing landing page
     "/login",
     "/inout",
     "/api/auth/login",

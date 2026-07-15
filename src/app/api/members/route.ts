@@ -23,7 +23,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { name, phone, gender, email } = body;
+    const { name, phone, gender, email, address, age, photo } = body;
 
     // Validation
     if (!name || !phone || !gender) {
@@ -37,6 +37,26 @@ export async function POST(request: Request) {
     if (!["MALE", "FEMALE", "OTHER"].includes(normalizedGender)) {
       return NextResponse.json(
         { error: "Gender must be MALE, FEMALE, or OTHER." },
+        { status: 400 }
+      );
+    }
+
+    // Validate optional age
+    let parsedAge: number | null = null;
+    if (age !== undefined && age !== null && age !== "") {
+      parsedAge = typeof age === "number" ? age : parseInt(age, 10);
+      if (Number.isNaN(parsedAge) || parsedAge < 1 || parsedAge > 120) {
+        return NextResponse.json(
+          { error: "Age must be a valid number between 1 and 120." },
+          { status: 400 }
+        );
+      }
+    }
+
+    // Validate optional photo (expects a base64 image data URL)
+    if (photo && (typeof photo !== "string" || !photo.startsWith("data:image/"))) {
+      return NextResponse.json(
+        { error: "Photo must be a valid image data URL." },
         { status: 400 }
       );
     }
@@ -60,6 +80,9 @@ export async function POST(request: Request) {
         phone,
         gender: normalizedGender,
         email: email || null,
+        address: address || null,
+        age: parsedAge,
+        photo: photo || null,
       },
     });
 

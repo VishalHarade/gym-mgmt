@@ -18,6 +18,9 @@ model Member {
   phone     String       @unique
   gender    String       // "MALE", "FEMALE", "OTHER"
   email     String?
+  address   String?      @db.Text
+  age       Int?
+  photo     String?      @db.LongText // Base64 data URL captured from the webcam at registration
   joinDate  DateTime     @default(now())
   status    String       @default("ACTIVE") // "ACTIVE", "INACTIVE"
   createdAt DateTime     @default(now())

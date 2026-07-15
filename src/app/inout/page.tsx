@@ -28,6 +28,7 @@ interface LastScan {
   memberName: string;
   memberPhone: string;
   memberGender: string;
+  memberPhoto: string | null;
   timestamp: Date;
   message: string;
 }
@@ -119,6 +120,7 @@ export default function InOutKioskPage() {
         memberName: member.name,
         memberPhone: member.phone,
         memberGender: member.gender,
+        memberPhoto: member.photo ?? null,
         timestamp: new Date(),
         message: data.message,
       });
@@ -260,15 +262,40 @@ export default function InOutKioskPage() {
                       : "bg-amber-950/30 border-amber-800/40 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.05)]"
                   }`}
                 >
-                  {lastScan.action === "CHECK_IN" ? (
-                    <LogIn className="w-10 h-10 text-green-400 mb-2 animate-bounce" />
-                  ) : (
-                    <LogOut className="w-10 h-10 text-amber-400 mb-2 animate-bounce" />
-                  )}
+                  {/* Member portrait for staff identity verification */}
+                  <div
+                    className={`relative w-32 h-32 rounded-full overflow-hidden mb-4 border-4 ${
+                      lastScan.action === "CHECK_IN" ? "border-green-500/60" : "border-amber-500/60"
+                    } shadow-lg`}
+                  >
+                    {lastScan.memberPhoto ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={lastScan.memberPhoto}
+                        alt={lastScan.memberName}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-zinc-800 text-zinc-500">
+                        <User className="w-14 h-14" />
+                      </div>
+                    )}
+                    <div
+                      className={`absolute bottom-0 inset-x-0 py-1 flex items-center justify-center ${
+                        lastScan.action === "CHECK_IN" ? "bg-green-600/90" : "bg-amber-600/90"
+                      }`}
+                    >
+                      {lastScan.action === "CHECK_IN" ? (
+                        <LogIn className="w-4 h-4 text-white" />
+                      ) : (
+                        <LogOut className="w-4 h-4 text-white" />
+                      )}
+                    </div>
+                  </div>
                   <span className="text-xs font-bold uppercase tracking-widest">
                     {lastScan.action === "CHECK_IN" ? "Checked In" : "Checked Out"}
                   </span>
-                  <h4 className="text-xl font-bold text-white mt-2">
+                  <h4 className="text-2xl font-bold text-white mt-1">
                     {lastScan.memberName}
                   </h4>
                 </div>

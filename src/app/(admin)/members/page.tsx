@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Users, Search, QrCode, Filter, RefreshCw, Calendar, Phone, Mail, ChevronRight } from "lucide-react";
+import { Users, Search, QrCode, Filter, RefreshCw, Calendar, Phone, Mail, Pencil } from "lucide-react";
 import QRViewer from "@/components/QRViewer";
+import EditMemberModal from "@/components/EditMemberModal";
 
 interface Member {
   id: string;
@@ -10,6 +11,9 @@ interface Member {
   phone: string;
   gender: string;
   email: string | null;
+  address: string | null;
+  age: number | null;
+  photo: string | null;
   joinDate: string;
   status: string;
   createdAt: string;
@@ -25,6 +29,7 @@ export default function MembersPage() {
   const [statusFilter, setStatusFilter] = useState("ALL");
 
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
+  const [editingMember, setEditingMember] = useState<Member | null>(null);
 
   const fetchMembers = async () => {
     setLoading(true);
@@ -178,7 +183,7 @@ export default function MembersPage() {
                   <th className="py-4 px-6">Gender</th>
                   <th className="py-4 px-6">Join Date</th>
                   <th className="py-4 px-6">Status</th>
-                  <th className="py-4 px-6 text-right">QR Code</th>
+                  <th className="py-4 px-6 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-850/60 text-sm text-zinc-350">
@@ -188,18 +193,38 @@ export default function MembersPage() {
                     className="hover:bg-zinc-800/20 transition-colors group"
                   >
                     <td className="py-4 px-6">
-                      <div className="font-semibold text-zinc-100">{member.name}</div>
-                      <div className="flex flex-col gap-1 mt-1 text-xs text-zinc-500">
-                        <span className="flex items-center gap-1">
-                          <Phone className="w-3.5 h-3.5 shrink-0" />
-                          {member.phone}
-                        </span>
-                        {member.email && (
-                          <span className="flex items-center gap-1">
-                            <Mail className="w-3.5 h-3.5 shrink-0" />
-                            {member.email}
-                          </span>
-                        )}
+                      <div className="flex items-center gap-3">
+                        {/* Avatar */}
+                        <div className="w-11 h-11 rounded-xl overflow-hidden shrink-0 border border-zinc-800 bg-zinc-950 flex items-center justify-center">
+                          {member.photo ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={member.photo}
+                              alt={member.name}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <span className="text-xs font-bold text-zinc-500 uppercase">
+                              {member.name.substring(0, 2)}
+                            </span>
+                          )}
+                        </div>
+                        <div>
+                          <div className="font-semibold text-zinc-100">{member.name}</div>
+                          <div className="flex flex-col gap-1 mt-1 text-xs text-zinc-500">
+                            <span className="flex items-center gap-1">
+                              <Phone className="w-3.5 h-3.5 shrink-0" />
+                              {member.phone}
+                              {member.age ? <span className="text-zinc-600">· {member.age} yrs</span> : null}
+                            </span>
+                            {member.email && (
+                              <span className="flex items-center gap-1">
+                                <Mail className="w-3.5 h-3.5 shrink-0" />
+                                {member.email}
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </div>
                     </td>
                     <td className="py-4 px-6 uppercase text-xs font-semibold tracking-wider">
@@ -238,13 +263,22 @@ export default function MembersPage() {
                       </span>
                     </td>
                     <td className="py-4 px-6 text-right">
-                      <button
-                        onClick={() => setSelectedMember(member)}
-                        className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-755 border border-zinc-700 text-zinc-300 text-xs font-medium cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]"
-                      >
-                        <QrCode className="w-4 h-4 text-blue-400" />
-                        Reprint Card
-                      </button>
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          onClick={() => setEditingMember(member)}
+                          className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-755 border border-zinc-700 text-zinc-300 text-xs font-medium cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]"
+                        >
+                          <Pencil className="w-3.5 h-3.5 text-amber-400" />
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => setSelectedMember(member)}
+                          className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-755 border border-zinc-700 text-zinc-300 text-xs font-medium cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]"
+                        >
+                          <QrCode className="w-4 h-4 text-blue-400" />
+                          Card
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -265,10 +299,23 @@ export default function MembersPage() {
               memberId={selectedMember.id}
               memberName={selectedMember.name}
               memberPhone={selectedMember.phone}
+              memberPhoto={selectedMember.photo}
               onClose={() => setSelectedMember(null)}
             />
           </div>
         </div>
+      )}
+
+      {/* Edit Member Modal */}
+      {editingMember && (
+        <EditMemberModal
+          member={editingMember}
+          onClose={() => setEditingMember(null)}
+          onSaved={() => {
+            setEditingMember(null);
+            fetchMembers();
+          }}
+        />
       )}
     </div>
   );

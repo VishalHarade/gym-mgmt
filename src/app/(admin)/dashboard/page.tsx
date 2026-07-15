@@ -13,6 +13,7 @@ import {
   ArrowUpDown,
   History,
   TrendingUp,
+  Download,
 } from "lucide-react";
 import QRScanner from "@/components/QRScanner";
 
@@ -29,6 +30,7 @@ interface ActivityLog {
   memberName: string;
   memberPhone: string;
   memberGender: string;
+  memberPhoto: string | null;
   checkInTime: string;
   checkOutTime: string | null;
   status: string;
@@ -189,9 +191,19 @@ export default function DashboardPage() {
             Real-time gym status tracker. Scan client QR codes to toggle attendance check-ins.
           </p>
         </div>
-        <div className="flex items-center gap-2 px-3 py-1.5 bg-green-500/10 border border-green-500/20 text-green-400 text-xs font-semibold rounded-full self-start md:self-center">
-          <span className="w-2 h-2 bg-green-400 rounded-full animate-ping" />
-          Live Connection Active
+        <div className="flex items-center gap-3 self-start md:self-center">
+          <a
+            href="/api/attendance/export"
+            download
+            className="flex items-center gap-2 py-2 px-4 rounded-xl bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 text-zinc-300 text-xs font-bold transition-all cursor-pointer hover:scale-[1.02]"
+          >
+            <Download className="w-4 h-4 text-blue-400" />
+            Export CSV
+          </a>
+          <div className="flex items-center gap-2 px-3 py-1.5 bg-green-500/10 border border-green-500/20 text-green-400 text-xs font-semibold rounded-full">
+            <span className="w-2 h-2 bg-green-400 rounded-full animate-ping" />
+            Live Connection Active
+          </div>
         </div>
       </div>
 
@@ -404,18 +416,27 @@ export default function DashboardPage() {
                           className="flex items-center justify-between p-3.5 bg-zinc-950/60 border border-zinc-850/60 hover:border-zinc-800 rounded-xl transition-all"
                         >
                           <div className="flex items-center gap-3">
-                            {/* Gender circle badge */}
-                            <span
-                              className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs uppercase ${
-                                log.memberGender === "MALE"
-                                  ? "text-sky-400 bg-sky-950/40"
-                                  : log.memberGender === "FEMALE"
-                                  ? "text-pink-400 bg-pink-950/40"
-                                  : "text-amber-400 bg-amber-950/40"
-                              }`}
-                            >
-                              {log.memberName.substring(0, 2)}
-                            </span>
+                            {/* Member avatar / gender badge */}
+                            {log.memberPhoto ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={log.memberPhoto}
+                                alt={log.memberName}
+                                className="w-9 h-9 rounded-xl object-cover border border-zinc-800"
+                              />
+                            ) : (
+                              <span
+                                className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs uppercase ${
+                                  log.memberGender === "MALE"
+                                    ? "text-sky-400 bg-sky-950/40"
+                                    : log.memberGender === "FEMALE"
+                                    ? "text-pink-400 bg-pink-950/40"
+                                    : "text-amber-400 bg-amber-950/40"
+                                }`}
+                              >
+                                {log.memberName.substring(0, 2)}
+                              </span>
+                            )}
                             <div>
                               <div className="font-semibold text-sm text-zinc-150">
                                 {log.memberName}

@@ -1,14 +1,18 @@
 "use client";
 
 import React, { useState } from "react";
-import { UserPlus, User, Phone, Mail, CheckCircle2, AlertTriangle, ArrowRight } from "lucide-react";
+import { UserPlus, User, Phone, Mail, MapPin, Calendar, CheckCircle2, AlertTriangle, ArrowRight } from "lucide-react";
 import QRViewer from "@/components/QRViewer";
+import CameraCapture from "@/components/CameraCapture";
 
 export default function RegisterPage() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [gender, setGender] = useState("");
   const [email, setEmail] = useState("");
+  const [address, setAddress] = useState("");
+  const [age, setAge] = useState("");
+  const [photo, setPhoto] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -16,24 +20,38 @@ export default function RegisterPage() {
     id: string;
     name: string;
     phone: string;
+    photo: string | null;
   } | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    setLoading(true);
 
     if (!name || !phone || !gender) {
       setErrorMsg("Please fill in all required fields (Name, Phone, Gender).");
-      setLoading(false);
       return;
     }
+
+    if (!photo) {
+      setErrorMsg("Please capture the member's photo from the camera before registering.");
+      return;
+    }
+
+    setLoading(true);
 
     try {
       const response = await fetch("/api/members", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, phone, gender, email }),
+        body: JSON.stringify({
+          name,
+          phone,
+          gender,
+          email,
+          address,
+          age: age ? parseInt(age, 10) : null,
+          photo,
+        }),
       });
 
       const data = await response.json();
@@ -46,6 +64,7 @@ export default function RegisterPage() {
         id: data.id,
         name: data.name,
         phone: data.phone,
+        photo: data.photo ?? photo,
       });
 
       // Reset form
@@ -53,6 +72,9 @@ export default function RegisterPage() {
       setPhone("");
       setGender("");
       setEmail("");
+      setAddress("");
+      setAge("");
+      setPhoto(null);
     } catch (err: any) {
       console.error(err);
       setErrorMsg(err.message || "An unexpected error occurred.");
@@ -146,6 +168,48 @@ export default function RegisterPage() {
               </select>
             </div>
 
+            {/* Age */}
+            <div>
+              <label htmlFor="age" className="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">
+                Age
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-zinc-500">
+                  <Calendar className="w-5 h-5" />
+                </div>
+                <input
+                  type="number"
+                  id="age"
+                  min={1}
+                  max={120}
+                  value={age}
+                  onChange={(e) => setAge(e.target.value)}
+                  placeholder="e.g. 27"
+                  className="block w-full pl-10 pr-4 py-3 bg-zinc-950 border border-zinc-800 rounded-xl text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all text-sm"
+                />
+              </div>
+            </div>
+
+            {/* Address */}
+            <div>
+              <label htmlFor="address" className="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">
+                Address
+              </label>
+              <div className="relative">
+                <div className="absolute top-3 left-0 pl-3 flex items-center pointer-events-none text-zinc-500">
+                  <MapPin className="w-5 h-5" />
+                </div>
+                <textarea
+                  id="address"
+                  rows={2}
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="e.g. 221B Baker Street, London"
+                  className="block w-full pl-10 pr-4 py-3 bg-zinc-950 border border-zinc-800 rounded-xl text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all text-sm resize-none"
+                />
+              </div>
+            </div>
+
             {/* Email */}
             <div>
               <label htmlFor="email" className="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">
@@ -183,30 +247,27 @@ export default function RegisterPage() {
           </form>
         </div>
 
-        {/* Benefits/Tips Panel */}
-        <div className="md:col-span-2 flex flex-col justify-between bg-zinc-900/40 border border-zinc-800/80 rounded-2xl p-6 md:p-8">
-          <div className="space-y-6">
-            <h4 className="text-sm font-bold text-zinc-200 uppercase tracking-wider">
-              Registration Tips
-            </h4>
-            <ul className="space-y-4 text-zinc-400 text-sm">
-              <li className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-blue-500 mt-0.5 shrink-0" />
-                <span><strong>Phone Number</strong> is used as the key unique identifier alongside the ID. Ensure accuracy.</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-blue-500 mt-0.5 shrink-0" />
-                <span>Gender details are required for analytics like the male/female indoor check-in distribution on the dashboard.</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-blue-500 mt-0.5 shrink-0" />
-                <span>The client can scan the QR code from their mobile screen or a printed card at the reception scanner to check in/out.</span>
-              </li>
-            </ul>
-          </div>
+        {/* Photo Capture Panel */}
+        <div className="md:col-span-2 flex flex-col bg-zinc-900/40 border border-zinc-800/80 rounded-2xl p-6 md:p-8">
+          <h4 className="text-sm font-bold text-zinc-200 uppercase tracking-wider mb-2">
+            Member Photo *
+          </h4>
+          <p className="text-xs text-zinc-500 mb-5">
+            Capture a clear portrait from the webcam. This photo is shown to staff at the
+            check-in kiosk to verify the person matches their QR code.
+          </p>
 
-          <div className="mt-8 pt-6 border-t border-zinc-800/60 text-xs text-zinc-500">
-            * Fields marked with an asterisk are required fields.
+          <CameraCapture value={photo} onCapture={setPhoto} />
+
+          <div className="mt-6 pt-5 border-t border-zinc-800/60 space-y-3 text-xs text-zinc-500">
+            <p className="flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-blue-500 mt-0.5 shrink-0" />
+              <span>The <strong>phone number</strong> must be unique — it identifies the member alongside their ID.</span>
+            </p>
+            <p className="flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-blue-500 mt-0.5 shrink-0" />
+              <span>A unique QR card is generated instantly and can be printed or shown from a phone.</span>
+            </p>
           </div>
         </div>
       </div>
@@ -226,6 +287,7 @@ export default function RegisterPage() {
               memberId={successMember.id}
               memberName={successMember.name}
               memberPhone={successMember.phone}
+              memberPhoto={successMember.photo}
               onClose={() => setSuccessMember(null)}
             />
           </div>

@@ -48,6 +48,7 @@ export async function GET() {
         memberName: log.member.name,
         memberPhone: log.member.phone,
         memberGender: log.member.gender,
+        memberPhoto: log.member.photo,
         checkInTime: log.checkInTime,
         checkOutTime: log.checkOutTime,
         status: log.status,

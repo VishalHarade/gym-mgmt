@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import Sidebar from "@/components/Sidebar";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -14,8 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "GymFlow Admin - Gym Management Platform",
-  description: "Streamlined gym member registration, tracking, and real-time attendance analytics.",
+  title: "GymFlow — Smart Gym Management with QR Check-In",
+  description:
+    "GymFlow is a QR-code gym management platform: register members with a photo, generate QR membership cards, and track real-time attendance with face verification at the door.",
 };
 
 export default function RootLayout({
@@ -28,11 +28,8 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
     >
-      <body className="min-h-full flex bg-zinc-950 text-zinc-100 font-sans overflow-hidden">
-        <Sidebar />
-        <main className="flex-1 flex flex-col h-screen overflow-y-auto bg-zinc-950">
-          {children}
-        </main>
+      <body className="min-h-screen bg-zinc-950 text-zinc-100 font-sans">
+        {children}
       </body>
     </html>
   );

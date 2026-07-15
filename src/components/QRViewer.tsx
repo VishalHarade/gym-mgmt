@@ -8,6 +8,7 @@ interface QRViewerProps {
   memberId: string;
   memberName: string;
   memberPhone: string;
+  memberPhoto?: string | null;
   onClose?: () => void;
 }
 
@@ -15,6 +16,7 @@ export default function QRViewer({
   memberId,
   memberName,
   memberPhone,
+  memberPhoto,
   onClose,
 }: QRViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -77,15 +79,17 @@ export default function QRViewer({
           }
           h1 { margin: 0 0 8px 0; font-size: 24px; color: #111; }
           p { margin: 4px 0; color: #555; font-size: 16px; }
-          img { margin-top: 16px; width: 250px; height: 250px; }
+          .qr { margin-top: 16px; width: 250px; height: 250px; }
+          .avatar { width: 90px; height: 90px; border-radius: 50%; object-fit: cover; border: 2px solid #ccc; margin-bottom: 12px; }
         </style>
       </head>
       <body>
         <div class="card">
+          ${memberPhoto ? `<img class="avatar" src="${memberPhoto}" />` : ""}
           <h1>${memberName}</h1>
           <p>Phone: ${memberPhone}</p>
           <p>Gym Membership Card</p>
-          <img src="${url}" />
+          <img class="qr" src="${url}" />
         </div>
         <script>
           window.onload = function() {
@@ -115,6 +119,15 @@ export default function QRViewer({
         >
           <X className="w-5 h-5" />
         </button>
+      )}
+
+      {memberPhoto && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={memberPhoto}
+          alt={memberName}
+          className="w-20 h-20 rounded-full object-cover border-2 border-zinc-200 dark:border-zinc-700 shadow-md mb-3"
+        />
       )}
 
       <h3 className="text-xl font-bold text-zinc-900 dark:text-zinc-50 text-center mb-1">

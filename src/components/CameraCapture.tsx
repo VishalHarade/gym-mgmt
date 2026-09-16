@@ -122,6 +122,7 @@ export default function CameraCapture({ onCapture, value }: CameraCaptureProps) 
           <>
             <video
               ref={videoRef}
+              autoPlay
               playsInline
               muted
               className="w-full h-full object-cover [transform:scaleX(-1)]"

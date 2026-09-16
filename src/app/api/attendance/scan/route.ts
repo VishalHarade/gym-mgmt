@@ -69,6 +69,35 @@ export async function POST(request: Request) {
     const now = new Date();
     const localDateString = now.toLocaleDateString("en-CA"); // Formats to YYYY-MM-DD
 
+    // Debounce: if this member was scanned very recently, treat it as the same
+    // scan and don't toggle again. This protects against rapid duplicate posts
+    // (e.g. a QR code held in front of the camera for a second or two).
+    const SCAN_DEBOUNCE_MS = 10000;
+    const lastAttendance = await prisma.attendance.findFirst({
+      where: { memberId: member.id },
+      orderBy: { updatedAt: "desc" },
+    });
+
+    if (
+      lastAttendance &&
+      now.getTime() - new Date(lastAttendance.updatedAt).getTime() < SCAN_DEBOUNCE_MS
+    ) {
+      return NextResponse.json({
+        success: true,
+        duplicate: true,
+        action: lastAttendance.status === "IN" ? "CHECK_IN" : "CHECK_OUT",
+        member: {
+          id: member.id,
+          name: member.name,
+          phone: member.phone,
+          gender: member.gender,
+          photo: member.photo,
+        },
+        attendance: lastAttendance,
+        message: `${member.name} was just scanned — please wait a moment before scanning again.`,
+      });
+    }
+
     // Check if there is an active check-in (where checkOutTime is null)
     const activeAttendance = await prisma.attendance.findFirst({
       where: {

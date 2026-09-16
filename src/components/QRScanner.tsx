@@ -9,11 +9,24 @@ interface QRScannerProps {
   isScanning: boolean;
 }
 
+// Ignore repeated detections of the same QR code within this window (ms).
+// html5-qrcode fires the success callback on every decoded frame (~10/sec),
+// so without this a single scan would toggle a member in/out many times.
+const SCAN_COOLDOWN_MS = 6000;
+// After an accepted scan, freeze the camera briefly so a card held in front of
+// the lens can't be re-read. The frozen frame also gives the operator clear
+// "scanned" feedback.
+const SCAN_PAUSE_MS = 2500;
+
+// html5-qrcode scanner states (from Html5QrcodeScannerState enum).
+const STATE_PAUSED = 3;
+
 export default function QRScanner({ onScan, isScanning }: QRScannerProps) {
   const [hasCamera, setHasCamera] = useState<boolean | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isActive, setIsActive] = useState(false);
   const html5QrcodeRef = useRef<Html5Qrcode | null>(null);
+  const lastScanRef = useRef<{ text: string; time: number }>({ text: "", time: 0 });
 
   const startScanner = async () => {
     try {
@@ -41,9 +54,36 @@ export default function QRScanner({ onScan, isScanning }: QRScannerProps) {
             },
           },
           (decodedText) => {
+            // Debounce repeated detections of the same code so one scan = one action.
+            const now = Date.now();
+            const last = lastScanRef.current;
+            if (decodedText === last.text && now - last.time < SCAN_COOLDOWN_MS) {
+              return;
+            }
+            lastScanRef.current = { text: decodedText, time: now };
             onScan(decodedText);
+
+            // Freeze the scanner momentarily so a held card can't re-trigger.
+            const scanner = html5QrcodeRef.current;
+            if (scanner) {
+              try {
+                scanner.pause(true);
+                setTimeout(() => {
+                  const s = html5QrcodeRef.current;
+                  try {
+                    if (s && typeof s.getState === "function" && s.getState() === STATE_PAUSED) {
+                      s.resume();
+                    }
+                  } catch {
+                    // scanner may have been stopped in the meantime; ignore
+                  }
+                }, SCAN_PAUSE_MS);
+              } catch {
+                // pause is only valid while scanning; ignore otherwise
+              }
+            }
           },
-          (errorMessage) => {
+          () => {
             // silent fail for individual frame analysis failures
           }
         );

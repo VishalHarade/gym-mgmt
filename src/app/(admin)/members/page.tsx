@@ -14,6 +14,7 @@ interface Member {
   address: string | null;
   age: number | null;
   photo: string | null;
+  faceVerificationConsent: boolean;
   joinDate: string;
   status: string;
   createdAt: string;
@@ -32,8 +33,6 @@ export default function MembersPage() {
   const [editingMember, setEditingMember] = useState<Member | null>(null);
 
   const fetchMembers = async () => {
-    setLoading(true);
-    setErrorMsg(null);
     try {
       const response = await fetch("/api/members");
       if (!response.ok) {
@@ -41,16 +40,34 @@ export default function MembersPage() {
       }
       const data = await response.json();
       setMembers(data);
-    } catch (err: any) {
+      setErrorMsg(null);
+    } catch (err: unknown) {
       console.error(err);
-      setErrorMsg(err.message || "An unexpected error occurred while fetching members.");
+      setErrorMsg(err instanceof Error ? err.message : "An unexpected error occurred while fetching members.");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchMembers();
+    let mounted = true;
+    fetch("/api/members")
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Failed to fetch members list.");
+        return response.json();
+      })
+      .then((data) => {
+        if (mounted) setMembers(data);
+      })
+      .catch((error) => {
+        if (mounted) setErrorMsg(error instanceof Error ? error.message : "Unable to fetch members.");
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   const filteredMembers = members.filter((member) => {
@@ -73,7 +90,7 @@ export default function MembersPage() {
         month: "short",
         day: "numeric",
       });
-    } catch (e) {
+          } catch {
       return dateStr;
     }
   };
@@ -92,7 +109,10 @@ export default function MembersPage() {
           </p>
         </div>
         <button
-          onClick={fetchMembers}
+          onClick={() => {
+            setLoading(true);
+            fetchMembers();
+          }}
           disabled={loading}
           className="self-start md:self-center flex items-center gap-2 py-2 px-4 rounded-xl bg-zinc-900 border border-zinc-850 hover:bg-zinc-800 text-zinc-300 text-sm font-semibold transition-all cursor-pointer disabled:opacity-50"
         >

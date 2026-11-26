@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { scanData } = body;
+    const { scanData, identityConfirmed, requireIdentityConfirmation } = body;
 
     if (!scanData || typeof scanData !== "string") {
       return NextResponse.json(
@@ -65,8 +65,35 @@ export async function POST(request: Request) {
       );
     }
 
-    // Get current local date in YYYY-MM-DD format
     const now = new Date();
+    const currentSubscription = await prisma.subscription.findFirst({
+      where: { memberId: member.id, endsAt: { gt: now } },
+      include: { plan: true },
+      orderBy: { endsAt: "desc" },
+    });
+    if (!currentSubscription) {
+      return NextResponse.json(
+        { error: `Membership for ${member.name} has expired. Please renew before checking in.`, member: { id: member.id, name: member.name, phone: member.phone, gender: member.gender, photo: member.photo, faceVerificationConsent: member.faceVerificationConsent }, membership: null },
+        { status: 402 }
+      );
+    }
+    if (currentSubscription.paymentStatus !== "PAID") {
+      return NextResponse.json(
+        { error: `Payment is due for ${member.name}'s ${currentSubscription.plan.name} package. Please see the front desk.`, member: { id: member.id, name: member.name, phone: member.phone, gender: member.gender, photo: member.photo, faceVerificationConsent: member.faceVerificationConsent }, membership: { planName: currentSubscription.plan.name, endsAt: currentSubscription.endsAt, paymentStatus: currentSubscription.paymentStatus } },
+        { status: 402 }
+      );
+    }
+
+    if (requireIdentityConfirmation && identityConfirmed !== true) {
+      return NextResponse.json({
+        success: true,
+        requiresIdentityConfirmation: true,
+        member: { id: member.id, name: member.name, phone: member.phone, gender: member.gender, photo: member.photo, faceVerificationConsent: member.faceVerificationConsent },
+        membership: { planName: currentSubscription.plan.name, endsAt: currentSubscription.endsAt, paymentStatus: currentSubscription.paymentStatus },
+      });
+    }
+
+    // Get current local date in YYYY-MM-DD format
     const localDateString = now.toLocaleDateString("en-CA"); // Formats to YYYY-MM-DD
 
     // Debounce: if this member was scanned very recently, treat it as the same
@@ -93,6 +120,7 @@ export async function POST(request: Request) {
           gender: member.gender,
           photo: member.photo,
         },
+        membership: { planName: currentSubscription.plan.name, endsAt: currentSubscription.endsAt, paymentStatus: currentSubscription.paymentStatus },
         attendance: lastAttendance,
         message: `${member.name} was just scanned — please wait a moment before scanning again.`,
       });
@@ -126,6 +154,7 @@ export async function POST(request: Request) {
           gender: member.gender,
           photo: member.photo,
         },
+        membership: { planName: currentSubscription.plan.name, endsAt: currentSubscription.endsAt, paymentStatus: currentSubscription.paymentStatus },
         attendance: updatedAttendance,
         message: `${member.name} has checked out successfully.`,
       });
@@ -151,6 +180,7 @@ export async function POST(request: Request) {
           gender: member.gender,
           photo: member.photo,
         },
+        membership: { planName: currentSubscription.plan.name, endsAt: currentSubscription.endsAt, paymentStatus: currentSubscription.paymentStatus },
         attendance: newAttendance,
         message: `${member.name} has checked in successfully.`,
       });

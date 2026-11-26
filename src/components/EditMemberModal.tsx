@@ -13,6 +13,7 @@ export interface EditableMember {
   address: string | null;
   age: number | null;
   photo: string | null;
+  faceVerificationConsent: boolean;
   status: string;
 }
 
@@ -30,6 +31,7 @@ export default function EditMemberModal({ member, onClose, onSaved }: EditMember
   const [address, setAddress] = useState(member.address ?? "");
   const [age, setAge] = useState(member.age != null ? String(member.age) : "");
   const [photo, setPhoto] = useState<string | null>(member.photo);
+  const [faceVerificationConsent, setFaceVerificationConsent] = useState(member.faceVerificationConsent);
   const [status, setStatus] = useState(member.status);
   const [editingPhoto, setEditingPhoto] = useState(false);
 
@@ -55,6 +57,7 @@ export default function EditMemberModal({ member, onClose, onSaved }: EditMember
           address,
           age: age ? parseInt(age, 10) : null,
           photo,
+          faceVerificationConsent,
           status,
         }),
       });
@@ -63,8 +66,8 @@ export default function EditMemberModal({ member, onClose, onSaved }: EditMember
         throw new Error(data.error || "Failed to update member.");
       }
       onSaved();
-    } catch (err: any) {
-      setErrorMsg(err.message || "An unexpected error occurred.");
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "An unexpected error occurred.");
     } finally {
       setLoading(false);
     }
@@ -204,6 +207,10 @@ export default function EditMemberModal({ member, onClose, onSaved }: EditMember
                 <p className="text-[11px] text-zinc-600 mt-2">
                   Inactive members are blocked from checking in at the kiosk.
                 </p>
+                <label className="mt-4 flex items-start gap-2 border-t border-zinc-800 pt-3 text-xs leading-5 text-zinc-400">
+                  <input type="checkbox" checked={faceVerificationConsent} onChange={(event) => setFaceVerificationConsent(event.target.checked)} className="mt-1 accent-emerald-500" />
+                  <span>Member consents to on-device face verification at check-in.</span>
+                </label>
               </div>
             </div>
           </div>

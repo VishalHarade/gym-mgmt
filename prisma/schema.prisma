@@ -21,11 +21,57 @@ model Member {
   address   String?      @db.Text
   age       Int?
   photo     String?      @db.LongText // Base64 data URL captured from the webcam at registration
+  faceVerificationConsent Boolean @default(false)
   joinDate  DateTime     @default(now())
   status    String       @default("ACTIVE") // "ACTIVE", "INACTIVE"
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
   attendances Attendance[]
+  subscriptions Subscription[]
+  upgradeRequests SubscriptionRequest[]
+}
+
+model MembershipPlan {
+  id              String         @id @default(uuid())
+  name            String         @unique
+  durationMonths  Int            @unique
+  price           Decimal        @default(0) @db.Decimal(10, 2)
+  isActive        Boolean        @default(true)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  subscriptions   Subscription[]
+  upgradeRequests SubscriptionRequest[]
+}
+
+model Subscription {
+  id            String         @id @default(uuid())
+  memberId      String
+  member        Member         @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  planId        String
+  plan          MembershipPlan @relation(fields: [planId], references: [id])
+  startsAt      DateTime       @default(now())
+  endsAt        DateTime
+  amount        Decimal        @db.Decimal(10, 2)
+  paymentStatus String         @default("UNPAID")
+  paidAt        DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([memberId, endsAt])
+  @@index([paymentStatus, endsAt])
+}
+
+model SubscriptionRequest {
+  id        String         @id @default(uuid())
+  memberId  String
+  member    Member         @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  planId    String
+  plan      MembershipPlan @relation(fields: [planId], references: [id])
+  status    String         @default("PENDING")
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@index([status, createdAt])
 }
 
 model Attendance {

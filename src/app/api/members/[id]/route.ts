@@ -29,7 +29,7 @@ export async function PATCH(
   try {
     const { id } = await params;
     const body = await request.json();
-    const { name, phone, gender, email, address, age, photo, status } = body;
+    const { name, phone, gender, email, address, age, photo, status, faceVerificationConsent } = body;
 
     const existing = await prisma.member.findUnique({ where: { id } });
     if (!existing) {
@@ -102,6 +102,17 @@ export async function PATCH(
         );
       }
       data.photo = photo || null;
+    }
+
+    if (faceVerificationConsent !== undefined) {
+      if (typeof faceVerificationConsent !== "boolean") {
+        return NextResponse.json({ error: "Face verification consent must be true or false." }, { status: 400 });
+      }
+      const effectivePhoto = photo === undefined ? existing.photo : photo;
+      if (faceVerificationConsent && !effectivePhoto) {
+        return NextResponse.json({ error: "A member photo is required for face verification." }, { status: 400 });
+      }
+      data.faceVerificationConsent = faceVerificationConsent;
     }
 
     if (status !== undefined) {

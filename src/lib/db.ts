@@ -7,7 +7,7 @@ const dbUrl = process.env.DATABASE_URL || "mysql://root:root@localhost:3306/gym_
 // Standard mysql connection string format: mysql://user:password@host:port/database
 const match = dbUrl.match(/mysql:\/\/([^:]+)(?::([^@]+))?@([^:/]+)(?::(\d+))?\/([^?]+)/);
 
-let adapterConfig: any = {
+let adapterConfig = {
   host: "localhost",
   port: 3306,
   user: "root",
@@ -30,13 +30,24 @@ const adapter = new PrismaMariaDb({
   connectionLimit: 5,
 });
 
-const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
+const PRISMA_CLIENT_SCHEMA_VERSION = "face-verification-consent-v1";
+const globalForPrisma = globalThis as unknown as {
+  prisma?: PrismaClient;
+  prismaSchemaVersion?: string;
+};
+const cachedPrisma =
+  globalForPrisma.prismaSchemaVersion === PRISMA_CLIENT_SCHEMA_VERSION
+    ? globalForPrisma.prisma
+    : undefined;
 
 export const prisma =
-  globalForPrisma.prisma ||
+  (cachedPrisma && "membershipPlan" in cachedPrisma ? cachedPrisma : null) ||
   new PrismaClient({
     adapter,
     log: process.env.NODE_ENV === "development" ? ["query", "error", "warn"] : ["error"],
   });
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+if (process.env.NODE_ENV !== "production") {
+  globalForPrisma.prisma = prisma;
+  globalForPrisma.prismaSchemaVersion = PRISMA_CLIENT_SCHEMA_VERSION;
+}

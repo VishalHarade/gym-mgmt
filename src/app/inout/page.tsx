@@ -13,8 +13,11 @@ import {
   AlertTriangle,
   User,
   Zap,
+  ScanFace,
 } from "lucide-react";
 import QRScanner from "@/components/QRScanner";
+import FaceVerification from "@/components/FaceVerification";
+import FaceIdentification from "@/components/FaceIdentification";
 
 interface SimpleMember {
   id: string;
@@ -24,13 +27,21 @@ interface SimpleMember {
 }
 
 interface LastScan {
-  action: "CHECK_IN" | "CHECK_OUT";
+  action: "CHECK_IN" | "CHECK_OUT" | "BLOCKED";
   memberName: string;
   memberPhone: string;
   memberGender: string;
   memberPhoto: string | null;
+  membershipPlan: string | null;
+  membershipEndsAt: string | null;
   timestamp: Date;
   message: string;
+}
+
+interface IdentityReview {
+  scanData: string;
+  member: { id: string; name: string; phone: string; gender: string; photo: string | null; faceVerificationConsent: boolean };
+  membership: { planName: string; endsAt: string };
 }
 
 export default function InOutKioskPage() {
@@ -44,27 +55,22 @@ export default function InOutKioskPage() {
   } | null>(null);
 
   const [lastScan, setLastScan] = useState<LastScan | null>(null);
+  const [identityReview, setIdentityReview] = useState<IdentityReview | null>(null);
+  const [scanMode, setScanMode] = useState<"FACE" | "QR">("FACE");
 
   // Simulator states
   const [selectedSimMemberId, setSelectedSimMemberId] = useState("");
   const [manualScanText, setManualScanText] = useState("");
   const [simulating, setSimulating] = useState(false);
 
-  // Fetch members list for simulator
-  const fetchKioskMembers = async () => {
-    try {
-      const response = await fetch("/api/members");
-      if (response.ok) {
-        const data = await response.json();
-        setMembers(data.filter((m: SimpleMember) => m.status === "ACTIVE"));
-      }
-    } catch (error) {
-      console.error("Error fetching members for kiosk simulator:", error);
-    }
-  };
-
   useEffect(() => {
-    fetchKioskMembers();
+    let mounted = true;
+    fetch("/api/members")
+      .then(async (response) => response.ok ? response.json() : [])
+      .then((data: SimpleMember[]) => {
+        if (mounted) setMembers(data.filter((member) => member.status === "ACTIVE"));
+      })
+      .catch((error) => console.error("Error fetching members for kiosk simulator:", error));
 
     // Clock update
     const updateTime = () => {
@@ -90,11 +96,14 @@ export default function InOutKioskPage() {
     updateTime();
     const timer = setInterval(updateTime, 1000);
 
-    return () => clearInterval(timer);
+    return () => {
+      mounted = false;
+      clearInterval(timer);
+    };
   }, []);
 
   // Handle scanned QR code
-  const handleQRScan = async (scanData: string) => {
+  const handleQRScan = async (scanData: string, identityConfirmed = false, requireVisualCheck = true) => {
     if (!scanData) return;
     setScanMessage(null);
 
@@ -102,13 +111,35 @@ export default function InOutKioskPage() {
       const response = await fetch("/api/attendance/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ scanData }),
+        body: JSON.stringify({ scanData, identityConfirmed, requireIdentityConfirmation: requireVisualCheck }),
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Failed to process scan.");
+        if (data.member) {
+          setLastScan({
+            action: "BLOCKED",
+            memberName: data.member.name,
+            memberPhone: data.member.phone,
+            memberGender: data.member.gender,
+            memberPhoto: data.member.photo ?? null,
+            membershipPlan: data.membership?.planName ?? null,
+            membershipEndsAt: data.membership?.endsAt ?? null,
+            timestamp: new Date(),
+            message: data.error || "Membership needs attention.",
+          });
+        }
+        // Expected rejections (expired membership, unknown QR, etc.) are shown
+        // on the kiosk, not thrown — throwing would surface as a dev error overlay.
+        setIdentityReview(null);
+        setScanMessage({ text: data.error || "Failed to process scan.", type: "error" });
+        return;
+      }
+
+      if (data.requiresIdentityConfirmation) {
+        setIdentityReview({ scanData, member: data.member, membership: data.membership });
+        return;
       }
 
       const action = data.action; // "CHECK_IN" or "CHECK_OUT"
@@ -121,6 +152,8 @@ export default function InOutKioskPage() {
         memberPhone: member.phone,
         memberGender: member.gender,
         memberPhoto: member.photo ?? null,
+        membershipPlan: data.membership?.planName ?? null,
+        membershipEndsAt: data.membership?.endsAt ?? null,
         timestamp: new Date(),
         message: data.message,
       });
@@ -129,15 +162,17 @@ export default function InOutKioskPage() {
         text: data.message,
         type: "success",
       });
+      setIdentityReview(null);
 
       // Clear scan success overlay after 6 seconds to keep screen clean
       setTimeout(() => {
         setScanMessage((prev) => (prev?.type === "success" ? null : prev));
       }, 6000);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
+      setIdentityReview(null);
       setScanMessage({
-        text: err.message || "Invalid or unrecognized QR code format.",
+        text: err instanceof Error ? err.message : "Invalid or unrecognized QR code format.",
         type: "error",
       });
     }
@@ -150,7 +185,7 @@ export default function InOutKioskPage() {
 
     setSimulating(true);
     const mockQRValue = `gym_mgmt_member:${member.id}:${member.phone}`;
-    await handleQRScan(mockQRValue);
+    await handleQRScan(mockQRValue, true, false);
     setSimulating(false);
   };
 
@@ -159,7 +194,7 @@ export default function InOutKioskPage() {
     if (!manualScanText.trim()) return;
 
     setSimulating(true);
-    await handleQRScan(manualScanText.trim());
+    await handleQRScan(manualScanText.trim(), true, false);
     setManualScanText("");
     setSimulating(false);
   };
@@ -226,13 +261,44 @@ export default function InOutKioskPage() {
             </div>
           )}
 
-          {/* Scanner view */}
-          <div className="bg-zinc-900 border border-zinc-850 rounded-3xl p-6 md:p-8 shadow-xl flex flex-col items-center">
-            <h3 className="font-bold text-zinc-100 flex items-center gap-2 mb-6 self-start">
-              <QrCode className="w-5 h-5 text-blue-500" />
-              Align QR Code in Camera view
-            </h3>
-            <QRScanner onScan={handleQRScan} isScanning={true} />
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 md:p-7 shadow-xl">
+            <div role="tablist" aria-label="Check-in method" className="mb-6 grid grid-cols-2 border-b border-zinc-800">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={scanMode === "FACE"}
+                onClick={() => setScanMode("FACE")}
+                className={`flex items-center justify-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold ${scanMode === "FACE" ? "border-emerald-400 text-emerald-300" : "border-transparent text-zinc-500 hover:text-zinc-200"}`}
+              >
+                <ScanFace className="h-4 w-4" /> Face Check-in
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={scanMode === "QR"}
+                onClick={() => setScanMode("QR")}
+                className={`flex items-center justify-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold ${scanMode === "QR" ? "border-emerald-400 text-emerald-300" : "border-transparent text-zinc-500 hover:text-zinc-200"}`}
+              >
+                <QrCode className="h-4 w-4" /> QR Check-in
+              </button>
+            </div>
+
+            {scanMode === "FACE" ? (
+              <div className="flex flex-col items-center">
+                <h3 className="mb-1 self-start font-semibold text-zinc-100">Face-first entry</h3>
+                <p className="mb-5 self-start text-xs leading-5 text-zinc-500">Match an enrolled member to check in or out. Only members who consented to face verification are included.</p>
+                <FaceIdentification onIdentified={(memberId) => handleQRScan(memberId, true, false)} />
+              </div>
+            ) : (
+              <div className="flex flex-col items-center">
+                <h3 className="mb-5 self-start font-semibold text-zinc-100">Scan membership QR</h3>
+                <QRScanner onScan={(scanData) => handleQRScan(scanData)} isScanning={!identityReview} />
+                <p className="mt-4 flex max-w-sm items-center gap-2 text-center text-xs leading-5 text-zinc-500">
+                  <ScanFace className="h-4 w-4 shrink-0 text-emerald-400" />
+                  Members who opted in verify their face after the QR scan.
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
@@ -259,13 +325,15 @@ export default function InOutKioskPage() {
                   className={`p-6 rounded-2xl border flex flex-col items-center justify-center text-center mb-6 shadow-inner ${
                     lastScan.action === "CHECK_IN"
                       ? "bg-green-950/30 border-green-800/40 text-green-300 shadow-[0_0_15px_rgba(34,197,94,0.05)]"
-                      : "bg-amber-950/30 border-amber-800/40 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.05)]"
+                      : lastScan.action === "CHECK_OUT"
+                      ? "bg-amber-950/30 border-amber-800/40 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.05)]"
+                      : "bg-red-950/30 border-red-800/40 text-red-300"
                   }`}
                 >
                   {/* Member portrait for staff identity verification */}
                   <div
                     className={`relative w-32 h-32 rounded-full overflow-hidden mb-4 border-4 ${
-                      lastScan.action === "CHECK_IN" ? "border-green-500/60" : "border-amber-500/60"
+                      lastScan.action === "CHECK_IN" ? "border-green-500/60" : lastScan.action === "CHECK_OUT" ? "border-amber-500/60" : "border-red-500/60"
                     } shadow-lg`}
                   >
                     {lastScan.memberPhoto ? (
@@ -282,18 +350,20 @@ export default function InOutKioskPage() {
                     )}
                     <div
                       className={`absolute bottom-0 inset-x-0 py-1 flex items-center justify-center ${
-                        lastScan.action === "CHECK_IN" ? "bg-green-600/90" : "bg-amber-600/90"
+                        lastScan.action === "CHECK_IN" ? "bg-green-600/90" : lastScan.action === "CHECK_OUT" ? "bg-amber-600/90" : "bg-red-600/90"
                       }`}
                     >
-                      {lastScan.action === "CHECK_IN" ? (
+                        {lastScan.action === "CHECK_IN" ? (
                         <LogIn className="w-4 h-4 text-white" />
-                      ) : (
+                        ) : lastScan.action === "CHECK_OUT" ? (
                         <LogOut className="w-4 h-4 text-white" />
+                        ) : (
+                          <AlertTriangle className="w-4 h-4 text-white" />
                       )}
                     </div>
                   </div>
                   <span className="text-xs font-bold uppercase tracking-widest">
-                    {lastScan.action === "CHECK_IN" ? "Checked In" : "Checked Out"}
+                    {lastScan.action === "CHECK_IN" ? "Checked In" : lastScan.action === "CHECK_OUT" ? "Checked Out" : "Check-In Blocked"}
                   </span>
                   <h4 className="text-2xl font-bold text-white mt-1">
                     {lastScan.memberName}
@@ -310,6 +380,8 @@ export default function InOutKioskPage() {
                       {lastScan.memberPhone}
                     </span>
                   </div>
+                  {lastScan.membershipPlan && <div className="flex justify-between items-center border-b border-zinc-850 pb-2.5"><span className="text-xs text-zinc-500 font-semibold uppercase">Package</span><span className="text-xs text-zinc-300">{lastScan.membershipPlan}</span></div>}
+                  {lastScan.membershipEndsAt && <div className="flex justify-between items-center border-b border-zinc-850 pb-2.5"><span className="text-xs text-zinc-500 font-semibold uppercase">Valid through</span><span className="text-xs text-zinc-300">{new Date(lastScan.membershipEndsAt).toLocaleDateString()}</span></div>}
                   <div className="flex justify-between items-center border-b border-zinc-850 pb-2.5">
                     <span className="text-xs text-zinc-500 font-semibold uppercase">
                       Gender
@@ -402,6 +474,38 @@ export default function InOutKioskPage() {
           </div>
         </div>
       </main>
+
+      {identityReview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <section role="dialog" aria-modal="true" aria-labelledby="identity-review-title" className="w-full max-w-md border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
+            <div className="mb-5 flex items-start gap-3"><ScanFace className="mt-0.5 h-6 w-6 text-emerald-400" /><div><h2 id="identity-review-title" className="text-lg font-semibold text-white">Confirm member identity</h2><p className="mt-1 text-sm text-zinc-400">{identityReview.member.faceVerificationConsent ? "Match the live camera image to the registration photo." : "This member has not opted into automated face matching. Ask staff to compare the photo."}</p></div></div>
+            <div className="flex items-center gap-4 border-y border-zinc-800 py-5">
+              <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full border-2 border-emerald-500/70 bg-zinc-800">
+                {identityReview.member.photo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={identityReview.member.photo} alt={`Registered photo of ${identityReview.member.name}`} className="h-full w-full object-cover" />
+                ) : <User className="m-auto mt-5 h-9 w-9 text-zinc-500" />}
+              </div>
+              <div><h3 className="font-semibold text-white">{identityReview.member.name}</h3><p className="mt-1 text-sm text-zinc-400">{identityReview.member.phone}</p><p className="mt-2 text-xs text-emerald-300">{identityReview.membership.planName} · valid through {new Date(identityReview.membership.endsAt).toLocaleDateString()}</p></div>
+            </div>
+            {identityReview.member.faceVerificationConsent && identityReview.member.photo ? (
+              <div className="mt-5">
+                <FaceVerification
+                  memberName={identityReview.member.name}
+                  photo={identityReview.member.photo}
+                  onVerified={() => handleQRScan(identityReview.scanData, true)}
+                  onCancel={() => setIdentityReview(null)}
+                />
+              </div>
+            ) : (
+              <>
+                <p className="mt-4 text-xs leading-5 text-zinc-500">Attendance is recorded only after staff confirms the photo matches.</p>
+                <div className="mt-6 flex justify-end gap-3"><button onClick={() => setIdentityReview(null)} className="rounded-md border border-zinc-700 px-4 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800">Not a match</button><button onClick={() => handleQRScan(identityReview.scanData, true)} className="rounded-md bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500">Confirm & check in</button></div>
+              </>
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

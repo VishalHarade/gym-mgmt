@@ -1,9 +1,17 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { UserPlus, User, Phone, Mail, MapPin, Calendar, CheckCircle2, AlertTriangle, ArrowRight } from "lucide-react";
 import QRViewer from "@/components/QRViewer";
 import CameraCapture from "@/components/CameraCapture";
+
+interface MembershipPlan {
+  id: string;
+  name: string;
+  durationMonths: number;
+  price: string | number;
+  isActive: boolean;
+}
 
 export default function RegisterPage() {
   const [name, setName] = useState("");
@@ -13,6 +21,10 @@ export default function RegisterPage() {
   const [address, setAddress] = useState("");
   const [age, setAge] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
+  const [faceVerificationConsent, setFaceVerificationConsent] = useState(false);
+  const [plans, setPlans] = useState<MembershipPlan[]>([]);
+  const [planId, setPlanId] = useState("");
+  const [paymentStatus, setPaymentStatus] = useState("UNPAID");
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -23,12 +35,24 @@ export default function RegisterPage() {
     photo: string | null;
   } | null>(null);
 
+  useEffect(() => {
+    fetch("/api/membership")
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Unable to load membership packages.");
+        const data = await response.json();
+        const activePlans = data.plans.filter((plan: MembershipPlan) => plan.isActive);
+        setPlans(activePlans);
+        setPlanId(activePlans[0]?.id ?? "");
+      })
+      .catch((error) => setErrorMsg(error.message));
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
-    if (!name || !phone || !gender) {
-      setErrorMsg("Please fill in all required fields (Name, Phone, Gender).");
+    if (!name || !phone || !gender || !planId) {
+      setErrorMsg("Please fill in the required details and choose a membership package.");
       return;
     }
 
@@ -51,6 +75,9 @@ export default function RegisterPage() {
           address,
           age: age ? parseInt(age, 10) : null,
           photo,
+          planId,
+          paymentStatus,
+          faceVerificationConsent,
         }),
       });
 
@@ -75,9 +102,11 @@ export default function RegisterPage() {
       setAddress("");
       setAge("");
       setPhoto(null);
-    } catch (err: any) {
+      setPaymentStatus("UNPAID");
+      setFaceVerificationConsent(false);
+    } catch (err: unknown) {
       console.error(err);
-      setErrorMsg(err.message || "An unexpected error occurred.");
+      setErrorMsg(err instanceof Error ? err.message : "An unexpected error occurred.");
     } finally {
       setLoading(false);
     }
@@ -230,10 +259,46 @@ export default function RegisterPage() {
               </div>
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="membership-plan" className="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">
+                  Membership Package *
+                </label>
+                <select
+                  id="membership-plan"
+                  value={planId}
+                  onChange={(event) => setPlanId(event.target.value)}
+                  className="block w-full px-4 py-3 bg-zinc-950 border border-zinc-800 rounded-xl text-zinc-100 focus:outline-none focus:border-emerald-500 text-sm"
+                  required
+                >
+                  {plans.length === 0 && <option value="">No packages available</option>}
+                  {plans.map((plan) => (
+                    <option key={plan.id} value={plan.id}>
+                      {plan.name} · {Number(plan.price).toFixed(2)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="payment-status" className="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">
+                  Fee Status *
+                </label>
+                <select
+                  id="payment-status"
+                  value={paymentStatus}
+                  onChange={(event) => setPaymentStatus(event.target.value)}
+                  className="block w-full px-4 py-3 bg-zinc-950 border border-zinc-800 rounded-xl text-zinc-100 focus:outline-none focus:border-emerald-500 text-sm"
+                >
+                  <option value="UNPAID">Unpaid</option>
+                  <option value="PAID">Paid</option>
+                </select>
+              </div>
+            </div>
+
             <button
               type="submit"
-              disabled={loading}
-              className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition-all cursor-pointer hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 disabled:pointer-events-none shadow-lg shadow-blue-500/10"
+              disabled={loading || plans.length === 0}
+              className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
             >
               {loading ? (
                 <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -258,6 +323,16 @@ export default function RegisterPage() {
           </p>
 
           <CameraCapture value={photo} onCapture={setPhoto} />
+
+          <label className="mt-5 flex items-start gap-3 border-t border-zinc-800 pt-4 text-xs leading-5 text-zinc-400">
+            <input
+              type="checkbox"
+              checked={faceVerificationConsent}
+              onChange={(event) => setFaceVerificationConsent(event.target.checked)}
+              className="mt-1 accent-emerald-500"
+            />
+            <span>The member consents to face verification at check-in. Face matching runs on the kiosk device and does not store a face template.</span>
+          </label>
 
           <div className="mt-6 pt-5 border-t border-zinc-800/60 space-y-3 text-xs text-zinc-500">
             <p className="flex items-start gap-2">

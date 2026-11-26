@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import Link from "next/link";
 import QRCode from "qrcode";
 import { Download, Printer, X } from "lucide-react";
 
@@ -155,6 +156,12 @@ export default function QRViewer({
           Print Code
         </button>
       </div>
+      <Link
+        href={`/upgrade?memberId=${encodeURIComponent(memberId)}&phone=${encodeURIComponent(memberPhone)}`}
+        className="mt-4 text-center text-sm font-semibold text-emerald-600 hover:text-emerald-500 dark:text-emerald-400 dark:hover:text-emerald-300"
+      >
+        Upgrade or renew membership
+      </Link>
     </div>
   );
 }

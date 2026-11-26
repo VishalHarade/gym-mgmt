@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   UserPlus,
   Users,
+  CreditCard,
   Dumbbell,
   ScanLine,
   LogOut,
@@ -22,6 +23,7 @@ const menuItems = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "Register Member", href: "/register", icon: UserPlus },
   { name: "Members Directory", href: "/members", icon: Users },
+  { name: "Plans & Payments", href: "/billing", icon: CreditCard },
 ];
 
 export default function Sidebar({ adminName }: SidebarProps) {
